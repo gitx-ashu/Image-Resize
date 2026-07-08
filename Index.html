@@ -1,0 +1,894 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Resize — Image Sizing Tool</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#1c1b1a;
+    --panel:#242322;
+    --panel-raised:#2b2a28;
+    --line:#3a3836;
+    --amber:#e8a33d;
+    --amber-dim:#8a662a;
+    --text:#f0ede6;
+    --text-muted:#8b8781;
+    --text-faint:#5c5955;
+    --danger:#d9614f;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--text);
+    font-family:'Inter',sans-serif;
+    min-height:100vh;
+  }
+  .wrap{
+    max-width:1040px;
+    margin:0 auto;
+    padding:48px 24px 80px;
+  }
+  header{
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+    margin-bottom:36px;
+    padding-bottom:20px;
+    border-bottom:1px solid var(--line);
+  }
+  h1{
+    font-family:'Space Grotesk',sans-serif;
+    font-weight:700;
+    font-size:28px;
+    letter-spacing:-0.01em;
+    margin:0;
+  }
+  h1 span{color:var(--amber);}
+  .tag{
+    font-family:'JetBrains Mono',monospace;
+    font-size:11px;
+    color:var(--text-faint);
+    letter-spacing:0.08em;
+    text-transform:uppercase;
+  }
+
+  /* Dropzone */
+  .dropzone{
+    border:1.5px dashed var(--line);
+    border-radius:2px;
+    padding:56px 24px;
+    text-align:center;
+    cursor:pointer;
+    transition:border-color .15s ease, background .15s ease;
+    position:relative;
+  }
+  .dropzone:hover, .dropzone.drag{
+    border-color:var(--amber);
+    background:rgba(232,163,61,0.04);
+  }
+  .dropzone .icon{
+    width:36px;height:36px;margin:0 auto 16px;
+    border:1.5px solid var(--text-muted);
+    border-radius:2px;
+    display:flex;align-items:center;justify-content:center;
+  }
+  .dropzone .icon svg{width:16px;height:16px;stroke:var(--text-muted);}
+  .dropzone p{margin:4px 0;color:var(--text-muted);font-size:14px;}
+  .dropzone .browse{color:var(--amber);text-decoration:underline;text-underline-offset:3px;}
+  .dropzone input{display:none;}
+
+  .paste-row{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:10px;
+    margin:14px 0;
+    flex-wrap:wrap;
+  }
+  #pasteBtn{
+    background:var(--panel-raised);
+    border:1px solid var(--line);
+    color:var(--text);
+    font-family:'Inter',sans-serif;
+    font-weight:500;
+    font-size:12.5px;
+    padding:8px 14px;
+    border-radius:2px;
+    cursor:pointer;
+    transition:border-color .12s ease, color .12s ease;
+  }
+  #pasteBtn:hover{border-color:var(--amber);color:var(--amber);}
+  .paste-hint{
+    font-family:'JetBrains Mono',monospace;
+    font-size:10.5px;
+    color:var(--text-faint);
+  }
+
+  .toast{
+    position:fixed;
+    bottom:24px;
+    left:50%;
+    transform:translateX(-50%) translateY(12px);
+    background:var(--panel-raised);
+    border:1px solid var(--line);
+    color:var(--text);
+    font-size:13px;
+    padding:11px 18px;
+    border-radius:2px;
+    opacity:0;
+    pointer-events:none;
+    transition:opacity .18s ease, transform .18s ease;
+    z-index:50;
+  }
+  .toast.show{
+    opacity:1;
+    transform:translateX(-50%) translateY(0);
+  }
+  .toast.error{border-color:var(--danger);color:var(--danger);}
+
+  /* Workspace */
+  .workspace{display:none;gap:28px;margin-top:8px;}
+  .workspace.active{display:grid;grid-template-columns:1fr 320px;}
+  @media (max-width:760px){
+    .workspace.active{grid-template-columns:1fr;}
+  }
+
+  /* Preview / light table */
+  .stage{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:2px;
+    padding:36px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    min-height:360px;
+    position:relative;
+    overflow:hidden;
+  }
+  .ruler-frame{
+    position:relative;
+    display:inline-block;
+  }
+  .ruler-frame canvas{
+    display:block;
+    max-width:100%;
+    max-height:420px;
+    background:
+      linear-gradient(45deg,#302e2c 25%,transparent 25%),
+      linear-gradient(-45deg,#302e2c 25%,transparent 25%),
+      linear-gradient(45deg,transparent 75%,#302e2c 75%),
+      linear-gradient(-45deg,transparent 75%,#302e2c 75%);
+    background-size:16px 16px;
+    background-position:0 0,0 8px,8px -8px,-8px 0px;
+    background-color:#232120;
+    outline:1px solid var(--line);
+  }
+  .ruler-h, .ruler-v{
+    position:absolute;
+    color:var(--amber-dim);
+    font-family:'JetBrains Mono',monospace;
+    font-size:10px;
+    pointer-events:none;
+  }
+  .dim-readout{
+    position:absolute;
+    bottom:8px;
+    right:12px;
+    font-family:'JetBrains Mono',monospace;
+    font-size:11px;
+    color:var(--amber);
+    background:rgba(28,27,26,0.85);
+    padding:4px 8px;
+    border:1px solid var(--line);
+    border-radius:2px;
+    letter-spacing:0.02em;
+  }
+
+  /* Controls */
+  .controls{display:flex;flex-direction:column;gap:20px;}
+  .panel{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:2px;
+    padding:20px;
+  }
+  .panel-label{
+    font-family:'JetBrains Mono',monospace;
+    font-size:10px;
+    text-transform:uppercase;
+    letter-spacing:0.1em;
+    color:var(--text-faint);
+    margin:0 0 14px;
+  }
+  .dim-row{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    margin-bottom:12px;
+  }
+  .dim-field{flex:1;}
+  .dim-field label{
+    display:block;
+    font-size:11px;
+    color:var(--text-muted);
+    margin-bottom:5px;
+  }
+  .dim-field input{
+    width:100%;
+    background:var(--panel-raised);
+    border:1px solid var(--line);
+    color:var(--text);
+    font-family:'JetBrains Mono',monospace;
+    font-size:14px;
+    padding:9px 10px;
+    border-radius:2px;
+    outline:none;
+  }
+  .dim-field input:focus{border-color:var(--amber);}
+  .lock-btn{
+    width:34px;height:34px;
+    margin-top:16px;
+    background:var(--panel-raised);
+    border:1px solid var(--line);
+    border-radius:2px;
+    color:var(--text-muted);
+    cursor:pointer;
+    display:flex;align-items:center;justify-content:center;
+    flex-shrink:0;
+    transition:all .12s ease;
+  }
+  .lock-btn.on{border-color:var(--amber);color:var(--amber);}
+  .lock-btn svg{width:14px;height:14px;}
+
+  .presets{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;}
+  .preset-btn{
+    background:var(--panel-raised);
+    border:1px solid var(--line);
+    color:var(--text-muted);
+    font-family:'JetBrains Mono',monospace;
+    font-size:10px;
+    padding:6px 9px;
+    border-radius:2px;
+    cursor:pointer;
+    transition:all .12s ease;
+  }
+  .preset-btn:hover{border-color:var(--amber-dim);color:var(--text);}
+  .preset-btn.custom{
+    position:relative;
+    padding-right:22px;
+  }
+  .preset-btn.custom .rm{
+    position:absolute;
+    right:5px;top:50%;
+    transform:translateY(-50%);
+    color:var(--text-faint);
+    font-size:11px;
+  }
+  .preset-btn.custom:hover .rm{color:var(--danger);}
+
+  .custom-row{
+    display:flex;
+    align-items:center;
+    gap:6px;
+    margin-top:12px;
+    padding-top:12px;
+    border-top:1px solid var(--line);
+  }
+  .custom-row input{
+    width:0;
+    flex:1;
+    background:var(--panel-raised);
+    border:1px solid var(--line);
+    color:var(--text);
+    font-family:'JetBrains Mono',monospace;
+    font-size:12px;
+    padding:7px 8px;
+    border-radius:2px;
+    outline:none;
+  }
+  .custom-row input:focus{border-color:var(--amber);}
+  .custom-row .x{color:var(--text-faint);font-size:12px;flex-shrink:0;}
+  .custom-row button{
+    flex-shrink:0;
+    width:30px;height:30px;
+    background:var(--panel-raised);
+    border:1px solid var(--line);
+    color:var(--amber);
+    font-size:15px;
+    line-height:1;
+    border-radius:2px;
+    cursor:pointer;
+    transition:border-color .12s ease;
+  }
+  .custom-row button:hover{border-color:var(--amber);}
+
+  .field-block{margin-bottom:16px;}
+  .field-block:last-child{margin-bottom:0;}
+  .field-block label{
+    display:block;
+    font-size:11px;
+    color:var(--text-muted);
+    margin-bottom:8px;
+  }
+  select{
+    width:100%;
+    background:var(--panel-raised);
+    border:1px solid var(--line);
+    color:var(--text);
+    font-family:'Inter',sans-serif;
+    font-size:13px;
+    padding:9px 10px;
+    border-radius:2px;
+    outline:none;
+    cursor:pointer;
+  }
+  select:focus{border-color:var(--amber);}
+
+  .quality-row{display:flex;align-items:center;gap:10px;}
+  input[type=range]{
+    flex:1;-webkit-appearance:none;height:3px;
+    background:var(--line);border-radius:2px;outline:none;
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;width:13px;height:13px;
+    background:var(--amber);border-radius:50%;cursor:pointer;
+  }
+  .quality-val{
+    font-family:'JetBrains Mono',monospace;
+    font-size:12px;color:var(--amber);
+    width:36px;text-align:right;
+  }
+
+  .dpi-row{display:flex;align-items:center;gap:8px;}
+  .dpi-row input{
+    width:64px;
+    background:var(--panel-raised);
+    border:1px solid var(--line);
+    color:var(--text);
+    font-family:'JetBrains Mono',monospace;
+    font-size:13px;
+    padding:8px 9px;
+    border-radius:2px;
+    outline:none;
+  }
+  .dpi-row input:focus{border-color:var(--amber);}
+  .dpi-presets{display:flex;gap:6px;}
+  .dpi-preset{
+    background:var(--panel-raised);
+    border:1px solid var(--line);
+    color:var(--text-muted);
+    font-family:'JetBrains Mono',monospace;
+    font-size:11px;
+    padding:6px 9px;
+    border-radius:2px;
+    cursor:pointer;
+  }
+  .dpi-preset:hover{border-color:var(--amber-dim);color:var(--text);}
+  .dpi-preset.active{border-color:var(--amber);color:var(--amber);}
+  .dpi-note{
+    font-size:10.5px;
+    color:var(--text-faint);
+    line-height:1.5;
+    margin:8px 0 0;
+  }
+  .dpi-note.warn{color:var(--danger);}
+
+  .stats{
+    display:flex;
+    justify-content:space-between;
+    font-family:'JetBrains Mono',monospace;
+    font-size:11px;
+    color:var(--text-muted);
+    padding-top:14px;
+    margin-top:4px;
+    border-top:1px solid var(--line);
+  }
+  .stats .val{color:var(--text);}
+  .stats .val.down{color:#7fb87f;}
+
+  .download-btn{
+    width:100%;
+    background:var(--amber);
+    color:#1c1b1a;
+    border:none;
+    font-family:'Space Grotesk',sans-serif;
+    font-weight:600;
+    font-size:14px;
+    padding:13px;
+    border-radius:2px;
+    cursor:pointer;
+    transition:filter .12s ease;
+  }
+  .download-btn:hover{filter:brightness(1.08);}
+  .download-btn:disabled{background:var(--line);color:var(--text-faint);cursor:not-allowed;}
+
+  .reset-link{
+    text-align:center;
+    margin-top:14px;
+  }
+  .reset-link button{
+    background:none;border:none;
+    color:var(--text-faint);
+    font-family:'JetBrains Mono',monospace;
+    font-size:10px;
+    text-decoration:underline;
+    text-underline-offset:3px;
+    cursor:pointer;
+    letter-spacing:0.04em;
+  }
+  .reset-link button:hover{color:var(--text-muted);}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <h1>Re<span>size</span></h1>
+    <div class="tag">client-side · no upload · precise to the pixel</div>
+  </header>
+
+  <div class="dropzone" id="dropzone">
+    <div class="icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 3v12m0-12l-4 4m4-4l4 4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/>
+      </svg>
+    </div>
+    <p>Drop an image here, or <span class="browse">browse</span></p>
+    <div class="paste-row">
+      <button type="button" id="pasteBtn">Paste from clipboard</button>
+      <span class="paste-hint">or press ⌘/Ctrl+V anywhere</span>
+    </div>
+    <p style="font-size:12px;color:var(--text-faint);">JPEG, PNG, WebP · works entirely in your browser</p>
+    <input type="file" id="fileInput" accept="image/*">
+  </div>
+
+  <div class="workspace" id="workspace">
+    <div class="stage">
+      <div class="ruler-frame" id="rulerFrame">
+        <canvas id="canvas"></canvas>
+        <div class="dim-readout" id="dimReadout">— × —</div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <div class="panel">
+        <p class="panel-label">Dimensions (px)</p>
+        <div class="dim-row">
+          <div class="dim-field">
+            <label>Width</label>
+            <input type="number" id="widthInput" min="1">
+          </div>
+          <button class="lock-btn on" id="lockBtn" title="Lock aspect ratio">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="5" y="11" width="14" height="9" rx="1.5"/><path d="M8 11V7a4 4 0 018 0v4"/>
+            </svg>
+          </button>
+          <div class="dim-field">
+            <label>Height</label>
+            <input type="number" id="heightInput" min="1">
+          </div>
+        </div>
+        <div class="presets" id="presets"></div>
+
+        <div class="custom-row">
+          <input type="number" id="customW" placeholder="W" min="1">
+          <span class="x">×</span>
+          <input type="number" id="customH" placeholder="H" min="1">
+          <button id="addCustomBtn" title="Add as preset">+</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <p class="panel-label">Output</p>
+        <div class="field-block">
+          <label>Format</label>
+          <select id="formatSelect">
+            <option value="jpg">JPG</option>
+            <option value="jpeg">JPEG</option>
+            <option value="png">PNG</option>
+            <option value="webp">WebP</option>
+          </select>
+        </div>
+        <div class="field-block" id="qualityBlock">
+          <label>Quality</label>
+          <div class="quality-row">
+            <input type="range" id="qualityRange" min="10" max="100" value="85">
+            <span class="quality-val" id="qualityVal">85%</span>
+          </div>
+        </div>
+        <div class="field-block">
+          <label>DPI</label>
+          <div class="dpi-row">
+            <input type="number" id="dpiInput" min="1" value="72">
+            <div class="dpi-presets">
+              <button class="dpi-preset" data-dpi="72">72</button>
+              <button class="dpi-preset" data-dpi="150">150</button>
+              <button class="dpi-preset" data-dpi="300">300</button>
+            </div>
+          </div>
+          <p class="dpi-note" id="dpiNote">Sets the DPI metadata tag — resolution in pixels stays the same. Not supported in WebP files.</p>
+        </div>
+        <div class="stats">
+          <span>original <span class="val" id="origSize">—</span></span>
+          <span>output <span class="val down" id="outSize">—</span></span>
+        </div>
+      </div>
+
+      <button class="download-btn" id="downloadBtn" disabled>Download image</button>
+      <div class="reset-link"><button id="resetBtn">start over with a new image</button></div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const dropzone = document.getElementById('dropzone');
+const fileInput = document.getElementById('fileInput');
+const workspace = document.getElementById('workspace');
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+const widthInput = document.getElementById('widthInput');
+const heightInput = document.getElementById('heightInput');
+const lockBtn = document.getElementById('lockBtn');
+const formatSelect = document.getElementById('formatSelect');
+const qualityBlock = document.getElementById('qualityBlock');
+const qualityRange = document.getElementById('qualityRange');
+const qualityVal = document.getElementById('qualityVal');
+const downloadBtn = document.getElementById('downloadBtn');
+const resetBtn = document.getElementById('resetBtn');
+const origSizeEl = document.getElementById('origSize');
+const outSizeEl = document.getElementById('outSize');
+const dimReadout = document.getElementById('dimReadout');
+const presetsEl = document.getElementById('presets');
+
+let img = new Image();
+let origW = 0, origH = 0, origBytes = 0, aspectLocked = true, origFileName = 'image';
+
+function getMime(formatValue){
+  if(formatValue === 'jpg' || formatValue === 'jpeg') return 'image/jpeg';
+  if(formatValue === 'png') return 'image/png';
+  if(formatValue === 'webp') return 'image/webp';
+  return 'image/jpeg';
+}
+const PRESETS = [
+  {label:'1200×630 OG', w:1200, h:630},
+  {label:'1080×1080 SQ', w:1080, h:1080},
+  {label:'1920×1080 HD', w:1920, h:1080},
+  {label:'800×600', w:800, h:600},
+  {label:'400×400 thumb', w:400, h:400},
+  {label:'132×170', w:132, h:170},
+  {label:'170×132', w:170, h:132},
+];
+const dpiInput = document.getElementById('dpiInput');
+const dpiNote = document.getElementById('dpiNote');
+document.querySelectorAll('.dpi-preset').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    dpiInput.value = btn.dataset.dpi;
+    updateDpiPresetUI();
+    renderCanvas();
+  });
+});
+dpiInput.addEventListener('input', ()=>{ updateDpiPresetUI(); renderCanvas(); });
+function updateDpiPresetUI(){
+  document.querySelectorAll('.dpi-preset').forEach(b=>{
+    b.classList.toggle('active', b.dataset.dpi === String(dpiInput.value));
+  });
+}
+
+// ---- CRC32 (for PNG chunk checksums) ----
+const CRC_TABLE = (()=>{
+  const t = new Uint32Array(256);
+  for(let n=0;n<256;n++){
+    let c=n;
+    for(let k=0;k<8;k++) c = (c & 1) ? (0xEDB88320 ^ (c>>>1)) : (c>>>1);
+    t[n]=c>>>0;
+  }
+  return t;
+})();
+function crc32(bytes){
+  let c = 0xFFFFFFFF;
+  for(let i=0;i<bytes.length;i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c>>>8);
+  return (c ^ 0xFFFFFFFF)>>>0;
+}
+
+// ---- PNG: insert/replace a pHYs chunk right after IHDR ----
+function setPngDpi(buffer, dpi){
+  const bytes = new Uint8Array(buffer);
+  const view = new DataView(buffer);
+  // PNG signature is 8 bytes; IHDR chunk follows: length(4) + "IHDR"(4) + data(13) + crc(4) = 25 bytes
+  const ihdrEnd = 8 + 25;
+  const ppm = Math.round(dpi * 39.3701); // pixels per meter
+
+  // Build pHYs chunk
+  const chunkData = new Uint8Array(9);
+  const dv = new DataView(chunkData.buffer);
+  dv.setUint32(0, ppm);      // X pixels per unit
+  dv.setUint32(4, ppm);      // Y pixels per unit
+  chunkData[8] = 1;          // unit specifier: 1 = meter
+
+  const typeAndData = new Uint8Array(4 + 9);
+  typeAndData.set([0x70,0x48,0x59,0x73], 0); // "pHYs"
+  typeAndData.set(chunkData, 4);
+  const crc = crc32(typeAndData);
+
+  const chunk = new Uint8Array(4 + 4 + 9 + 4);
+  const chunkView = new DataView(chunk.buffer);
+  chunkView.setUint32(0, 9);           // length of chunk data
+  chunk.set(typeAndData, 4);           // type + data
+  chunkView.setUint32(4 + 4 + 9, crc); // crc
+
+  // If a pHYs chunk already exists right after IHDR (rare from canvas export), it will just be duplicated;
+  // browsers ignore later chunks of the same type only for critical ones, but pHYs is ancillary and first wins
+  // in some decoders — so we insert ours immediately after IHDR to take priority.
+  const out = new Uint8Array(bytes.length + chunk.length);
+  out.set(bytes.subarray(0, ihdrEnd), 0);
+  out.set(chunk, ihdrEnd);
+  out.set(bytes.subarray(ihdrEnd), ihdrEnd + chunk.length);
+  return out.buffer;
+}
+
+// ---- JPEG: rewrite the APP0/JFIF density fields ----
+function setJpegDpi(buffer, dpi){
+  const bytes = new Uint8Array(buffer);
+  const view = new DataView(buffer);
+  if(bytes[0] !== 0xFF || bytes[1] !== 0xD8) return buffer; // not a JPEG
+  if(bytes[2] === 0xFF && bytes[3] === 0xE0){
+    // APP0 present — check for "JFIF\0"
+    const isJfif = bytes[6]===0x4A && bytes[7]===0x46 && bytes[8]===0x49 && bytes[9]===0x46 && bytes[10]===0x00;
+    if(isJfif){
+      const out = bytes.slice();
+      const dv = new DataView(out.buffer);
+      out[13] = 1; // units = 1 (dots per inch)
+      dv.setUint16(14, dpi);
+      dv.setUint16(16, dpi);
+      return out.buffer;
+    }
+  }
+  return buffer; // no JFIF APP0 found — leave untouched
+}
+
+async function applyDpiMetadata(blob, format, dpi){
+  if(format === 'image/webp') return blob; // not supported in WebP
+  const buf = await blob.arrayBuffer();
+  let outBuf;
+  if(format === 'image/png') outBuf = setPngDpi(buf, dpi);
+  else if(format === 'image/jpeg') outBuf = setJpegDpi(buf, dpi);
+  else outBuf = buf;
+  return new Blob([outBuf], {type: format});
+}
+
+function updateDpiNote(){
+  if(formatSelect.value === 'webp'){
+    dpiNote.textContent = "DPI metadata isn't supported in WebP — this setting won't apply to the download.";
+    dpiNote.classList.add('warn');
+  } else {
+    dpiNote.textContent = 'Sets the DPI metadata tag — resolution in pixels stays the same.';
+    dpiNote.classList.remove('warn');
+  }
+}
+function addPresetChip(label, w, h, removable){
+  const b=document.createElement('button');
+  b.className = 'preset-btn' + (removable ? ' custom' : '');
+  b.innerHTML = label + (removable ? '<span class="rm">✕</span>' : '');
+  b.onclick=(e)=>{
+    if(removable && e.target.classList.contains('rm')){
+      b.remove();
+      return;
+    }
+    widthInput.value=w; heightInput.value=h; aspectLocked=false; setLockUI(false); renderCanvas();
+  };
+  presetsEl.appendChild(b);
+}
+PRESETS.forEach(p=> addPresetChip(p.label, p.w, p.h, false));
+
+const customW = document.getElementById('customW');
+const customH = document.getElementById('customH');
+const addCustomBtn = document.getElementById('addCustomBtn');
+
+function applyCustomResolution(){
+  const w = parseInt(customW.value);
+  const h = parseInt(customH.value);
+  if(!w || !h) return;
+  widthInput.value = w;
+  heightInput.value = h;
+  aspectLocked = false;
+  setLockUI(false);
+  renderCanvas();
+}
+
+addCustomBtn.addEventListener('click', ()=>{
+  const w = parseInt(customW.value);
+  const h = parseInt(customH.value);
+  if(!w || !h) return;
+  addPresetChip(w+'×'+h, w, h, true);
+  applyCustomResolution();
+  customW.value = '';
+  customH.value = '';
+});
+
+[customW, customH].forEach(el=>{
+  el.addEventListener('keydown', e=>{
+    if(e.key === 'Enter') applyCustomResolution();
+  });
+});
+
+function fmtBytes(b){
+  if(b<1024) return b+' B';
+  if(b<1024*1024) return (b/1024).toFixed(1)+' KB';
+  return (b/(1024*1024)).toFixed(2)+' MB';
+}
+
+function setLockUI(on){
+  aspectLocked = on;
+  lockBtn.classList.toggle('on', on);
+}
+lockBtn.onclick = ()=> setLockUI(!aspectLocked);
+
+['dragover','dragenter'].forEach(evt=>{
+  dropzone.addEventListener(evt, e=>{ e.preventDefault(); dropzone.classList.add('drag'); });
+});
+['dragleave','drop'].forEach(evt=>{
+  dropzone.addEventListener(evt, e=>{ e.preventDefault(); dropzone.classList.remove('drag'); });
+});
+dropzone.addEventListener('drop', e=>{
+  const f = e.dataTransfer.files[0];
+  if(f) loadFile(f);
+});
+dropzone.addEventListener('click', ()=> fileInput.click());
+fileInput.addEventListener('change', e=>{
+  if(e.target.files[0]) loadFile(e.target.files[0]);
+});
+
+function loadFile(file){
+  if(!file.type.startsWith('image/')) return;
+  origFileName = (file.name || 'pasted-image').replace(/\.[^.]+$/, '');
+  origBytes = file.size;
+  const reader = new FileReader();
+  reader.onload = e=>{
+    img = new Image();
+    img.onload = ()=>{
+      origW = img.naturalWidth;
+      origH = img.naturalHeight;
+      widthInput.value = origW;
+      heightInput.value = origH;
+      origSizeEl.textContent = fmtBytes(origBytes)+' · '+origW+'×'+origH;
+      workspace.classList.add('active');
+      dropzone.style.display = 'none';
+      renderCanvas();
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+widthInput.addEventListener('input', ()=>{
+  if(aspectLocked && origW){
+    const ratio = origH/origW;
+    heightInput.value = Math.round(widthInput.value * ratio);
+  }
+  renderCanvas();
+});
+heightInput.addEventListener('input', ()=>{
+  if(aspectLocked && origH){
+    const ratio = origW/origH;
+    widthInput.value = Math.round(heightInput.value * ratio);
+  }
+  renderCanvas();
+});
+qualityRange.addEventListener('input', ()=>{
+  qualityVal.textContent = qualityRange.value+'%';
+  renderCanvas();
+});
+formatSelect.addEventListener('change', ()=>{
+  qualityBlock.style.display = formatSelect.value==='png' ? 'none' : 'block';
+  updateDpiNote();
+  renderCanvas();
+});
+updateDpiNote();
+updateDpiPresetUI();
+
+function renderCanvas(){
+  const w = parseInt(widthInput.value)||1;
+  const h = parseInt(heightInput.value)||1;
+  canvas.width = w;
+  canvas.height = h;
+  ctx.clearRect(0,0,w,h);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(img, 0, 0, w, h);
+  dimReadout.textContent = w+' × '+h;
+
+  const quality = qualityRange.value/100;
+  const formatValue = formatSelect.value;      // 'jpg' | 'jpeg' | 'png' | 'webp'
+  const mime = getMime(formatValue);
+  const dpi = parseInt(dpiInput.value) || 72;
+  canvas.toBlob(async blob=>{
+    if(!blob) return;
+    const finalBlob = await applyDpiMetadata(blob, mime, dpi);
+    outSizeEl.textContent = fmtBytes(finalBlob.size);
+    downloadBtn.disabled = false;
+    downloadBtn.dataset.blobUrl && URL.revokeObjectURL(downloadBtn.dataset.blobUrl);
+    downloadBtn.dataset.blobUrl = URL.createObjectURL(finalBlob);
+    downloadBtn.dataset.ext = formatValue;
+  }, mime, quality);
+}
+
+downloadBtn.addEventListener('click', ()=>{
+  const url = downloadBtn.dataset.blobUrl;
+  if(!url) return;
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = origFileName+'-resized.'+downloadBtn.dataset.ext;
+  a.click();
+});
+
+resetBtn.addEventListener('click', ()=>{
+  workspace.classList.remove('active');
+  dropzone.style.display = 'block';
+  fileInput.value = '';
+  downloadBtn.disabled = true;
+  origSizeEl.textContent = '—';
+  outSizeEl.textContent = '—';
+});
+
+// ---- Paste from clipboard ----
+const pasteBtn = document.getElementById('pasteBtn');
+const toast = document.getElementById('toast');
+let toastTimer;
+function showToast(msg, isError){
+  toast.textContent = msg;
+  toast.classList.toggle('error', !!isError);
+  toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=> toast.classList.remove('show'), 2800);
+}
+
+function loadImageBlob(blob){
+  if(!blob || !blob.type || !blob.type.startsWith('image/')){
+    showToast('No image found on the clipboard', true);
+    return;
+  }
+  loadFile(blob);
+  showToast('Image pasted');
+}
+
+pasteBtn.addEventListener('click', async ()=>{
+  if(!navigator.clipboard || !navigator.clipboard.read){
+    showToast("Your browser doesn't support clipboard paste — try ⌘/Ctrl+V instead", true);
+    return;
+  }
+  try{
+    const items = await navigator.clipboard.read();
+    let found = null;
+    for(const item of items){
+      const imgType = item.types.find(t => t.startsWith('image/'));
+      if(imgType){ found = await item.getType(imgType); break; }
+    }
+    loadImageBlob(found);
+  }catch(err){
+    showToast('Clipboard access was blocked — try ⌘/Ctrl+V instead', true);
+  }
+});
+
+document.addEventListener('paste', (e)=>{
+  const items = e.clipboardData && e.clipboardData.items;
+  if(!items) return;
+  for(const item of items){
+    if(item.type && item.type.startsWith('image/')){
+      const blob = item.getAsFile();
+      loadImageBlob(blob);
+      e.preventDefault();
+      return;
+    }
+  }
+});
+</script>
+
+</body>
+</html>
