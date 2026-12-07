@@ -1,0 +1,54 @@
+@import "tailwindcss";
+
+@theme {
+  --color-accent: #1d4ed8;
+  --color-surface: #ffffff;
+  --color-canvas: #e5e7eb;
+  --color-line: #d4d8de;
+  --color-muted: #4b5563;
+  --color-privacy: #ecfdf5;
+  --color-privacy-ink: #065f46;
+}
+
+body { background: #f5f6f8; color: #111827; }
+
+@media (pointer: coarse) { .btn, .btn-primary, .btn-reset, .field input, .field select { min-height: 2.5rem; } }
+
+@layer components {
+  .card { @apply rounded-xl border border-line bg-surface shadow-sm; }
+  .btn { @apply inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-md border border-line bg-surface px-2 text-sm hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50; }
+  .btn-primary { @apply inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-md bg-accent px-3 text-sm font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50; }
+  /* Tomato with near-black text: white on tomato is too faint to read comfortably. */
+  .btn-reset { @apply inline-flex min-h-9 cursor-pointer items-center rounded-md px-3 text-sm font-semibold text-gray-950; background: tomato; }
+  .btn-reset:hover { background: #ff7a61; }
+  .field { @apply flex min-w-0 flex-col gap-0.5 text-xs text-muted; }
+  .field input, .field select { @apply min-h-8 w-full rounded-md border border-line bg-surface px-2 text-sm text-gray-900; }
+  .alert { @apply rounded-lg border border-amber-400 bg-amber-50 p-2 text-sm text-amber-900; }
+}
+
+/*
+ * Dark theme. Screen only, so printing is unaffected. Document pages keep their own
+ * colours: they show what will be exported.
+ */
+:root { color-scheme: light; }
+@media screen {
+  :root[data-theme='dark'] {
+    color-scheme: dark;
+    --color-accent: #8ab4ff;
+    --color-surface: #1a2130;
+    --color-canvas: #0b0f17;
+    --color-line: #344054;
+    --color-muted: #a8b3c5;
+    --color-privacy: #0c2a22;
+    --color-privacy-ink: #86e3bd;
+    --color-amber-800: #fcd34d;
+  }
+  :root[data-theme='dark'] body { background: #111723; color: #e6eaf2; }
+  :root[data-theme='dark'] dialog { color: #e6eaf2; }
+  :root[data-theme='dark'] .btn:hover:not(:disabled) { background: #273146; }
+  :root[data-theme='dark'] .field input, :root[data-theme='dark'] .field select { color: #e6eaf2; }
+  /* The light accent is for text; filled buttons need a deeper blue behind white text. */
+  :root[data-theme='dark'] .btn-primary { background: #2563eb; }
+  :root[data-theme='dark'] .btn-primary:hover:not(:disabled) { background: #1d4ed8; }
+  :root[data-theme='dark'] .alert { background: #33270a; border-color: #8a6d1d; color: #fde68a; }
+}
